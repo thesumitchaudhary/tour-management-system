@@ -1,11 +1,10 @@
-import { stringify } from "node:querystring";
-import { connection } from "../config/redisConnection.js";
+import { cacheConnection } from "../config/redisConnection.js";
 
-export const cacheServies = {
+export const cacheService = {
   async get<T>(key: string): Promise<T | null> {
-    const cachedData = await connection.get(key);
+    const cachedData = await cacheConnection.get(key);
 
-    if (!cachedDate) {
+    if (!cachedData) {
       return null;
     }
 
@@ -13,10 +12,10 @@ export const cacheServies = {
   },
 
   async set<T>(key: string, data: T, ttlSeconds: number = 3600): Promise<void> {
-    await connection.set(key, JSON.stringify(data), "EX", ttlSeconds);
+    await cacheConnection.set(key, JSON.stringify(data), "EX", ttlSeconds);
   },
 
   async delete(key: string): Promise<void> {
-    await connection.del(key);
+    await cacheConnection.del(key);
   },
 };

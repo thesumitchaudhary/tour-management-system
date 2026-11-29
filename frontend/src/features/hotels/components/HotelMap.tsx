@@ -81,7 +81,8 @@ function HotelMapBounds({
 }
 
 function HotelMapView({ hotels = [], results }: HotelMapProps) {
-  const locatedHotels = (results?.hotels ?? hotels).filter(
+  const resultHotels = Array.isArray(results?.hotels) ? results.hotels : hotels;
+  const locatedHotels = resultHotels.filter(
     (hotel) =>
       Number.isFinite(hotel.latitude) &&
       Number.isFinite(hotel.longitude) &&
@@ -111,9 +112,13 @@ function HotelMapView({ hotels = [], results }: HotelMapProps) {
               OpenStreetMap hotel listings. Contact the hotel to confirm
               availability and prices for your dates.
             </p>
-            {/* <p className="mt-4" role="status">{results.hotels.length ? `${results.hotels.length} mapped hotels found` : "No hotels found in this destination. Try another city or nearby area."}</p> */}
+            <p className="mt-4" role="status">
+              {resultHotels.length
+                ? `${resultHotels.length} mapped hotels found`
+                : "No hotels found in this destination. Try another city or nearby area."}
+            </p>
             <ul className="mt-6 grid grid-cols-1 gap-4">
-              {results.hotels.map((hotel) => (
+              {resultHotels.map((hotel) => (
                 <li key={hotel.id} className="rounded-xl border p-5">
                   <h3 className="font-semibold">{hotel.name}</h3>
                   <p className="mt-2 text-sm">

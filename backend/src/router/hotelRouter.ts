@@ -3,17 +3,23 @@ import {
   getNearbyHotels,
   getHotelsInArea,
   OverpassUnavailableError,
-} from "../services/overpass.services.js";
+  type MapHotel,
+} from "../services/overpass.service.js";
 import { getSearchArea } from "../services/nominatim.service.js";
 import { sendError, sendSuccess } from "../utils/apiTypes.js";
 import { cacheService } from "../services/cache.service.js";
 import { getHotelCacheKey } from "../utils/hotelCacheKey.js";
+import {
+  importHotels,
+  importMissingHotels,
+  resolveHotelPlace,
+} from "../services/hotel-import.service.js";
 
 const router = Router();
 
 type CachedHotelSearch = {
   area: NonNullable<Awaited<ReturnType<typeof getSearchArea>>>;
-  hotels: Awaited<ReturnType<typeof getHotelsInArea>>;
+  hotels: MapHotel[];
 };
 
 const HOTEL_CACHE_TTL = 12 * 60 * 60;
@@ -37,6 +43,17 @@ async function setCache<T>(
     await cacheService.set<T>(key, data, ttl);
   } catch (error) {
     console.error("Redis cache write failed:", error);
+  }
+}
+
+async function storeHotels(
+  save: () => Promise<number>,
+): Promise<void> {
+  try {
+    const saved = await save();
+    if (saved > 0) console.log(`Stored ${saved} hotels`);
+  } catch (error) {
+    console.error("Hotel import failed:", error);
   }
 }
 
@@ -83,8 +100,20 @@ router.get("/", async (req, res) => {
       // 1. Check Redis
       const cachedData = await getCache<CachedHotelSearch>(cacheKey);
 
-      if (cachedData) {
+      if (
+        cachedData?.area &&
+        typeof cachedData.area.name === "string" &&
+        Array.isArray(cachedData.area.bounds) &&
+        Array.isArray(cachedData.hotels)
+      ) {
         console.log("Hotel cache HIT:", cacheKey);
+
+        await storeHotels(() =>
+          importMissingHotels(
+            cachedData.hotels,
+            resolveHotelPlace(cachedData.area),
+          ),
+        );
 
         sendSuccess(res, 200, "Hotels loaded", {
           destination: cachedData.area.name,
@@ -111,8 +140,13 @@ router.get("/", async (req, res) => {
         return;
       }
 
-      // 3. Fetch hotels using Overpass
-      const hotels = await getHotelsInArea(area);
+      // 3. Fetch hotels using Overpass and store them
+      const loaded = await getHotelsInArea(area);
+      const hotels = loaded.hotels;
+
+      await storeHotels(() =>
+        importHotels(loaded.elements, resolveHotelPlace(area)),
+      );
 
       // 4. Cache area and hotels for 12 hours
       await setCache<CachedHotelSearch>(
@@ -193,12 +227,18 @@ router.get("/", async (req, res) => {
     const cacheKey = `hotels:nearby:${latitude}:${longitude}:${searchRadius}`;
 
     // 2. Check Redis
-    const cachedHotels = await getCache<
-      Awaited<ReturnType<typeof getNearbyHotels>>
-    >(cacheKey);
+    const cachedHotels = await getCache<MapHotel[]>(cacheKey);
 
-    if (cachedHotels) {
+    if (Array.isArray(cachedHotels)) {
       console.log("Nearby hotel cache HIT:", cacheKey);
+
+      await storeHotels(() =>
+        importMissingHotels(cachedHotels, {
+          city: "Unknown",
+          state: "Unknown",
+          country: "India",
+        }),
+      );
 
       sendSuccess(res, 200, "Nearby hotels loaded", cachedHotels);
       return;
@@ -206,11 +246,20 @@ router.get("/", async (req, res) => {
 
     console.log("Nearby hotel cache MISS:", cacheKey);
 
-    // 3. Fetch hotels from Overpass
-    const hotels = await getNearbyHotels(
+    // 3. Fetch hotels from Overpass and store them
+    const loaded = await getNearbyHotels(
       latitude,
       longitude,
       searchRadius,
+    );
+    const hotels = loaded.hotels;
+
+    await storeHotels(() =>
+      importHotels(loaded.elements, {
+        city: "Unknown",
+        state: "Unknown",
+        country: "India",
+      }),
     );
 
     // 4. Cache nearby hotels for 12 hours

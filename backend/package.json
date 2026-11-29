@@ -6,7 +6,8 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "tsx watch --inspect src/app.ts",
-    "dev:worker": "tsx watch src/worker/email.worker.ts"
+    "email:worker": "tsx watch src/worker/email.worker.ts",
+    "hotel:worker": "tsx watch src/worker/hotel-sync.worker.ts"
   },
   "type": "module",
   "keywords": [],

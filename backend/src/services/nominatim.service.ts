@@ -103,6 +103,9 @@ export type SearchArea = {
   osmType: "node" | "way" | "relation";
   osmId: number;
   bounds: [number, number, number, number];
+  city?: string;
+  state?: string;
+  country?: string;
 };
 
 const cache = new Map<string, { area: SearchArea; expires: number }>();
@@ -137,6 +140,14 @@ export function getSearchArea(destination: string): Promise<SearchArea | null> {
       addresstype?: string;
       category?: string;
       type?: string;
+      address?: {
+        city?: string;
+        town?: string;
+        village?: string;
+        municipality?: string;
+        state?: string;
+        country?: string;
+      };
     }>;
     if (!Array.isArray(results)) throw new Error("Invalid Nominatim response");
     // Prefer a city boundary so a similarly named point cannot shrink the hotel search.
@@ -154,11 +165,22 @@ export function getSearchArea(destination: string): Promise<SearchArea | null> {
       bounds[0]! > bounds[1]! || bounds[2]! > bounds[3]!) {
       throw new Error("Invalid Nominatim location");
     }
+    const city =
+      result.address?.city ||
+      result.address?.town ||
+      result.address?.village ||
+      result.address?.municipality ||
+      result.display_name.split(",")[0]?.trim();
+    const state = result.address?.state?.trim();
+    const country = result.address?.country?.trim();
     const area: SearchArea = {
       name: result.display_name,
       osmType: result.osm_type,
       osmId: result.osm_id,
       bounds: bounds as SearchArea["bounds"],
+      ...(city ? { city } : {}),
+      ...(state ? { state } : {}),
+      ...(country ? { country } : {}),
     };
     if (cache.size >= 200) cache.delete(cache.keys().next().value!);
     cache.set(key, { area, expires: Date.now() + 86_400_000 });

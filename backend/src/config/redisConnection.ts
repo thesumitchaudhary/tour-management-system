@@ -27,13 +27,18 @@ const redisOptions: BullRedisOptions = {
 
 const redisUrl = process.env.REDIS_URL;
 
-const createRedisConnection = (): Redis => {
+const createRedisConnection = (overrides: BullRedisOptions = {}): Redis => {
+  const options: BullRedisOptions = {
+    ...redisOptions,
+    ...overrides,
+  };
+
   if (redisUrl) {
-    return new Redis(redisUrl, redisOptions);
+    return new Redis(redisUrl, options);
   }
 
   const connectionOptions: BullRedisOptions = {
-    ...redisOptions,
+    ...options,
     host: process.env.REDIS_HOST ?? "127.0.0.1",
     port: parseRedisNumber(process.env.REDIS_PORT, 6379, "REDIS_PORT"),
     db: parseRedisNumber(process.env.REDIS_DB, 0, "REDIS_DB"),
@@ -54,4 +59,20 @@ export const connection = createRedisConnection();
 
 connection.on("error", (error) => {
   console.error("Redis connection error:", error.message);
+});
+
+// BullMQ needs maxRetriesPerRequest: null, which queues cache commands forever
+// when Redis is down. This client fails the hotel cache after a few attempts.
+export const cacheConnection = createRedisConnection({
+  maxRetriesPerRequest: 1,
+  connectTimeout: 2_000,
+  commandTimeout: 2_000,
+  retryStrategy(times: number) {
+    if (times > 3) return null;
+    return Math.min(times * 200, 1_000);
+  },
+});
+
+cacheConnection.on("error", (error) => {
+  console.error("Redis cache error:", error.message);
 });
