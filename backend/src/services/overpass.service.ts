@@ -75,6 +75,11 @@ export async function getHotelsInArea(area: SearchArea): Promise<HotelLoad> {
   return queryHotels(selector);
 }
 
+export async function getHotelsByAreaId(areaId: string): Promise<HotelLoad> {
+  if (!/^\d+$/.test(areaId)) throw new Error("Invalid OSM area ID");
+  return queryHotels(`area(${areaId})->.searchArea; nwr["tourism"="hotel"](area.searchArea);`);
+}
+
 function queryHotels(selector: string): Promise<HotelLoad> {
   const cached = hotelCache.get(selector);
   if (cached && cached.expires > Date.now())

@@ -1,11 +1,13 @@
+import type { SearchArea } from "../services/nominatim.service.js";
 import { Queue } from "bullmq";
-import { connection } from "../config/redis.js";
+import { connection } from "../config/redisConnection.js";
 
 export type HotelSyncJobData = {
   areaId: string;
   city: string;
   state: string;
   country: string;
+  searchArea?: SearchArea;
 };
 
 export const hotelSyncQueue = new Queue<HotelSyncJobData>(

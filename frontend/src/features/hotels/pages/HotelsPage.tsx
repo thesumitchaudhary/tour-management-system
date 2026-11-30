@@ -135,9 +135,6 @@ const HotelsPage = () => {
       <section>
         <div>
           <div>
-            <img src="" alt="" />
-          </div>
-          <div>
             <h4> Never miss a price drop </h4>
             <p>
               {" "}

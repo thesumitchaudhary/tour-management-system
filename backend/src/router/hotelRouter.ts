@@ -1,14 +1,12 @@
 import { Router } from "express";
 import {
   getNearbyHotels,
-  getHotelsInArea,
   OverpassUnavailableError,
   type MapHotel,
 } from "../services/overpass.service.js";
-import { getSearchArea } from "../services/nominatim.service.js";
+import { searchHotelsByDestination } from "../services/hotel-search.service.js";
 import { sendError, sendSuccess } from "../utils/apiTypes.js";
 import { cacheService } from "../services/cache.service.js";
-import { getHotelCacheKey } from "../utils/hotelCacheKey.js";
 import {
   importHotels,
   importMissingHotels,
@@ -16,11 +14,6 @@ import {
 } from "../services/hotel-import.service.js";
 
 const router = Router();
-
-type CachedHotelSearch = {
-  area: NonNullable<Awaited<ReturnType<typeof getSearchArea>>>;
-  hotels: MapHotel[];
-};
 
 const HOTEL_CACHE_TTL = 12 * 60 * 60;
 
@@ -95,73 +88,20 @@ router.get("/", async (req, res) => {
     }
 
     try {
-      const cacheKey = getHotelCacheKey(destination.trim());
-
-      // 1. Check Redis
-      const cachedData = await getCache<CachedHotelSearch>(cacheKey);
-
-      if (
-        cachedData?.area &&
-        typeof cachedData.area.name === "string" &&
-        Array.isArray(cachedData.area.bounds) &&
-        Array.isArray(cachedData.hotels)
-      ) {
-        console.log("Hotel cache HIT:", cacheKey);
-
-        await storeHotels(() =>
-          importMissingHotels(
-            cachedData.hotels,
-            resolveHotelPlace(cachedData.area),
-          ),
-        );
-
-        sendSuccess(res, 200, "Hotels loaded", {
-          destination: cachedData.area.name,
-          bounds: cachedData.area.bounds,
-          checkIn: checkIn ?? null,
-          checkOut: checkOut ?? null,
-          hotels: cachedData.hotels,
-        });
-
+      const result = await searchHotelsByDestination(destination.trim());
+      if (!result) {
+        sendError(res, 404, "Destination not found in India. Try a city and state.");
         return;
       }
 
-      console.log("Hotel cache MISS:", cacheKey);
-
-      // 2. Resolve destination using Nominatim
-      const area = await getSearchArea(destination.trim());
-
-      if (!area) {
-        sendError(
-          res,
-          404,
-          "Destination not found in India. Try a city and state.",
-        );
-        return;
-      }
-
-      // 3. Fetch hotels using Overpass and store them
-      const loaded = await getHotelsInArea(area);
-      const hotels = loaded.hotels;
-
-      await storeHotels(() =>
-        importHotels(loaded.elements, resolveHotelPlace(area)),
-      );
-
-      // 4. Cache area and hotels for 12 hours
-      await setCache<CachedHotelSearch>(
-        cacheKey,
-        { area, hotels },
-        HOTEL_CACHE_TTL,
-      );
-
-      // 5. Return response
       sendSuccess(res, 200, "Hotels loaded", {
-        destination: area.name,
-        bounds: area.bounds,
+        destination: [result.area.city, result.area.state, result.area.country].join(", "),
         checkIn: checkIn ?? null,
         checkOut: checkOut ?? null,
-        hotels,
+        hotels: result.hotels,
+        source: result.source,
+        syncStatus: result.syncStatus,
+        lastSyncedAt: result.lastSyncedAt,
       });
     } catch (error) {
       if (error instanceof OverpassUnavailableError) {

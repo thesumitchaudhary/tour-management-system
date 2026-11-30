@@ -1,9 +1,12 @@
 import { Worker, type Job } from "bullmq";
 
 import { connection } from "../config/redisConnection.js";
+import { cacheService } from "../services/cache.service.js";
+import { getHotelAreaCacheKey } from "../utils/hotelCacheKey.js";
 import { prisma } from "../libs/Prisma.js";
 
-import { getHotelsInArea } from "../services/overpass.service.js";
+import { getSearchArea } from "../services/nominatim.service.js";
+import { getHotelsInArea, getHotelsByAreaId } from "../services/overpass.service.js";
 
 import {
   normalizeAndDeduplicateHotels,
@@ -15,7 +18,7 @@ import type { HotelSyncJobData } from "../queues/hotel-sync.queue.js";
 async function processHotelSync(job: Job<HotelSyncJobData>) {
   const { areaId, city, state, country } = job.data;
 
-  if (!/^\d+$/.test(areaId)) {
+  if (!/^-?\d+$/.test(areaId)) {
     throw new Error("Invalid OSM area ID");
   }
 
@@ -50,11 +53,18 @@ async function processHotelSync(job: Job<HotelSyncJobData>) {
 
   try {
     // 1. Fetch latest OSM hotels.
-    const osmHotels = await getHotelsInArea(areaId);
+    let searchArea = job.data.searchArea;
+    if (databaseAreaId < 0n && !searchArea) {
+      searchArea = await getSearchArea(`${city}, ${state}, ${country}`) ?? undefined;
+      if (!searchArea) throw new Error("Destination not found for hotel sync");
+    }
+    const osmHotels = searchArea
+      ? await getHotelsInArea(searchArea)
+      : await getHotelsByAreaId(areaId);
 
     // 2. Normalize and remove duplicates.
     const uniqueHotels = normalizeAndDeduplicateHotels(
-      osmHotels,
+      osmHotels.elements,
       { city, state, country },
     );
 
@@ -72,6 +82,12 @@ async function processHotelSync(job: Job<HotelSyncJobData>) {
         lastSyncError: null,
       },
     });
+
+    try {
+      await cacheService.delete(getHotelAreaCacheKey(areaId));
+    } catch (error) {
+      console.error("Could not invalidate hotel cache:", error);
+    }
 
     console.log(`Hotel sync completed: ${city}`, result);
 

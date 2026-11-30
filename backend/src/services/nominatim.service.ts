@@ -20,6 +20,9 @@ export type LocationResult = {
   areaId: number;
   osmId: number;
   name: string;
+  city: string;
+  state: string;
+  country: string;
   latitude: number;
   longitude: number;
   displayName: string;
@@ -93,6 +96,9 @@ export async function getLocationArea(
       location.address?.town ||
       location.address?.municipality ||
       destination,
+    city: location.address?.city || location.address?.town || location.address?.municipality || destination,
+    state: location.address?.state || "Unknown",
+    country: location.address?.country || "India",
     latitude: Number(location.lat),
     longitude: Number(location.lon),
     displayName: location.display_name || destination

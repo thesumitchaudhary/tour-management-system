@@ -1,8 +1,17 @@
-export const getHotelCacheKey = (destination: string): string => {
-  const normalizedDestination = destination
+function normalizeDestination(destination: string) {
+  return destination
     .trim()
     .toLowerCase()
-    .replace(/\s+/g, "-");
+    .replace(/\bahemdabad\b/g, "ahmedabad")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
 
-  return `hotels:city:${normalizedDestination}`;
-};
+// Destination -> OSM area ID
+export const getHotelDestinationKey = (destination: string) =>
+  `hotels:destination:${normalizeDestination(destination)}`;
+
+// OSM area ID -> hotel search results
+export const getHotelAreaCacheKey = (
+  areaId: string | bigint,
+) => `hotels:area:${areaId.toString()}`;

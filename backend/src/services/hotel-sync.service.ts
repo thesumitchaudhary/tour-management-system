@@ -1,5 +1,5 @@
 import type { OSMHotelElement } from "./overpass.service.js";
-import { prisma } from "../libs/prisma.js";
+import { prisma } from "../libs/Prisma.js";
 import { escapeIdentifier } from "pg";
 
 export type HotelSyncArea = {
@@ -86,8 +86,7 @@ function sameCoordinate(
 ): boolean {
   if (current === null) return false;
 
-  return Number(current.toString()).toFixed(7) ===
-    next.toFixed(7);
+  return Number(current.toString()).toFixed(7) === next.toFixed(7);
 }
 
 function hasHotelChanged(
@@ -129,9 +128,7 @@ function chunkArray<T>(items: T[], size: number): T[][] {
   return chunks;
 }
 
-export async function syncHotelsToDatabase(
-  hotels: NormalizedHotel[],
-) {
+export async function syncHotelsToDatabase(hotels: NormalizedHotel[]) {
   if (hotels.length === 0) {
     return {
       inserted: 0,
