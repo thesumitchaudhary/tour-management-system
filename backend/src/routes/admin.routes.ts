@@ -106,4 +106,6 @@ router.post("/accept", (req: Request, res: Response) => {
   }
 });
 
+router.post("/");
+
 export default router;

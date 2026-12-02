@@ -5,6 +5,7 @@ import cookieParser from "cookie-parser";
 import cors from "cors";
 import travellerRouter from "./routes/travellerRouter.js";
 import hotelRouter from "./routes/hotelRouter.js";
+import busRouter from "./routes/bus.routes.js";
 
 dotenv.config();
 
@@ -27,6 +28,7 @@ app.get("/", (req: Request, res: Response) => {
 
 app.use("/api/traveller", travellerRouter);
 app.use("/api/hotels", hotelRouter);
+app.use("/api/buses", busRouter);
 
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);

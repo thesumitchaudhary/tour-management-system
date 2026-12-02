@@ -1,48 +1,113 @@
 import type { Request, Response, NextFunction } from "express";
-import jwt from "jsonwebtoken";
-import dotenv from "dotenv";
 
-dotenv.config();
+import { type JwtPayload } from "jsonwebtoken";
 
-const JWT_SECRET = process.env.JWTSECRET;
+import { prisma } from "../libs/Prisma.js";
 
-if (!JWT_SECRET) {
-  throw new Error("JWTSECRET is missing in .env");
-}
+type AppRole = "ADMIN" | "BUSDRIVER" | "TRAVELLER";
 
+type TokenPayload = JwtPayload & {
+  userId?: string;
+  id?: string;
+};
+
+// Add authenticated user information to Express Request.
 declare global {
   namespace Express {
     interface Request {
-      user?: jwt.JwtPayload;
+      authUser?: {
+        id: string;
+        role: AppRole;
+      };
     }
   }
 }
 
-const authMiddleware = (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const cookieToken: unknown = req.cookies?.token;
-    const authHeader = req.get("authorization") ?? "";
-    const bearerToken = /^Bearer\s+(\S+)$/i.exec(authHeader)?.[1];
-
-    const token =
-      typeof cookieToken === "string" && cookieToken.trim()
-        ? cookieToken.trim()
-        : bearerToken;
-
-    if (!token) {
-      return res.status(401).json({ success: false, message: "Unauthorized" });
+export async function authenticate(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  // 1. Get token from cookie or Authorization header.
+  const cookies = (
+    req as Request & {
+      cookies?: Record<string, string>;
     }
+  ).cookies;
 
-    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] });
-    if (typeof decoded === "string" || typeof decoded.id !== "string") {
-      return res.status(401).json({ success: false, message: "Invalid token" });
-    }
-    req.user = decoded;
-  } catch {
-    return res.status(401).json({ success: false, message: "Invalid token" });
+  const authHeader = req.headers.authorization;
+
+  const token =
+    cookies?.accessToken ||
+    (authHeader?.startsWith("Bearer ") ? authHeader.split(" ")[1] : undefined);
+
+  if (!token) {
+    res.status(401).json({
+      success: false,
+      message: "Authentication required",
+    });
+    return;
   }
 
-  next();
-};
+  // Use the same secret that you use when signing your JWT.
+  const secret = process.env.ACCESS_TOKEN_SECRET;
 
-export default authMiddleware;
+  if (!secret) {
+    next(new Error("ACCESS_TOKEN_SECRET is not configured"));
+    return;
+  }
+
+  let userId: string;
+
+  // 2. Verify JWT.
+  try {
+    const decoded = verify(token, secret) as TokenPayload;
+
+    userId = decoded.userId ?? decoded.id ?? decoded.sub ?? "";
+
+    if (!userId) {
+      res.status(401).json({
+        success: false,
+        message: "Invalid authentication token",
+      });
+      return;
+    }
+  } catch {
+    res.status(401).json({
+      success: false,
+      message: "Invalid or expired token",
+    });
+    return;
+  }
+
+  // 3. Verify user exists in database.
+  try {
+    const user = await prisma.user.findUnique({
+      where: {
+        id: userId,
+      },
+      select: {
+        id: true,
+        role: true,
+      },
+    });
+
+    if (!user) {
+      res.status(401).json({
+        success: false,
+        message: "User account not found",
+      });
+      return;
+    }
+
+    // 4. Attach authenticated user to request.
+    req.authUser = {
+      id: user.id,
+      role: user.role,
+    };
+
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
