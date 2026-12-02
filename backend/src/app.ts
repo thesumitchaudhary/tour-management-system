@@ -3,8 +3,8 @@ import type { Request, Response } from "express";
 import dotenv from "dotenv";
 import cookieParser from "cookie-parser";
 import cors from "cors";
-import travellerRouter from "./router/travellerRouter.js";
-import hotelRouter from "./router/hotelRouter.js";
+import travellerRouter from "./routes/travellerRouter.js";
+import hotelRouter from "./routes/hotelRouter.js";
 
 dotenv.config();
 

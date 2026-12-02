@@ -23,6 +23,13 @@ enum BUS_TYPE {
   SEMI_SLEEPER
 }
 
+enum BUS_TRIP_STATUS {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
 enum BOOKING_STATUS {
   PENDING
   CONFIRMED
@@ -39,6 +46,7 @@ enum PAYMENT_STATUS {
 enum SEAT_STATUS {
   HELD
   BOOKED
+  AVAILABLE
   CANCELLED
   EXPIRED
 }
@@ -72,10 +80,12 @@ model User {
   created_At DateTime @default(now())
   updated_At DateTime @updatedAt
 
-  tourPlaces    Tourplace[]    @relation("AdminTourPlaces")
-  buses         Bus[]          @relation("DriverBus")
-  tourBookings  TourBooking[]  @relation("TravellerTourBookings")
-  busBookings   BusBooking[]   @relation("TravellerBusBookings")
+  tourPlaces   Tourplace[]   @relation("AdminTourPlaces")
+  tourBookings TourBooking[] @relation("TravellerTourBookings")
+
+  drivenBuses Bus[]        @relation("BusDriver")
+  busBookings BusBooking[] @relation("TravellerBusBookings")
+
   hotelBookings HotelBooking[] @relation("TravellerHotelBookings")
   hotelReviews  HotelReview[]
 }
@@ -114,49 +124,129 @@ model TourBooking {
 model Bus {
   id String @id @default(uuid()) @db.Uuid
 
-  busNumber  String   @unique
-  busType    BUS_TYPE
-  totalSeats Int
+  busNumber String   @unique
+  busType   BUS_TYPE
+  capacity  Int
+
+  amenities String[] @default([])
+  isActive  Boolean  @default(true)
 
   driverId String? @db.Uuid
-  driver   User?   @relation("DriverBus", fields: [driverId], references: [id])
+  driver   User?   @relation("BusDriver", fields: [driverId], references: [id], onDelete: SetNull)
 
-  from String
-  to   String
+  trips BusTrip[]
+
+  created_At DateTime @default(now())
+  updated_At DateTime @updatedAt
+
+  @@index([driverId])
+}
+
+model BusTrip {
+  id String @id @default(uuid()) @db.Uuid
+
+  busId String @db.Uuid
+  bus   Bus    @relation(fields: [busId], references: [id], onDelete: Restrict)
+
+  sourceCity  String
+  sourceState String
+
+  destinationCity  String
+  destinationState String
 
   departureAt DateTime
   arrivalAt   DateTime
 
+  pricePerSeat Decimal @db.Decimal(10, 2)
+  currency     String  @default("INR")
+
+  status BUS_TRIP_STATUS @default(SCHEDULED)
+
+  seats    BusTripSeat[]
   bookings BusBooking[]
 
   created_At DateTime @default(now())
   updated_At DateTime @updatedAt
+
+  @@index([sourceCity, destinationCity, departureAt, status])
+  @@index([busId, departureAt])
+}
+
+model BusTripSeat {
+  id String @id @default(uuid()) @db.Uuid
+
+  tripId String  @db.Uuid
+  trip   BusTrip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  seatNumber String
+
+  status SEAT_STATUS @default(AVAILABLE)
+
+  heldByBookingId String?     @db.Uuid
+  heldByBooking   BusBooking? @relation("BusSeatHold", fields: [heldByBookingId], references: [id], onDelete: SetNull)
+
+  bookingSeats BusBookingSeat[]
+
+  created_At DateTime @default(now())
+  updated_At DateTime @updatedAt
+
+  @@unique([tripId, seatNumber])
+  @@index([tripId, status])
+  @@index([heldByBookingId])
 }
 
 model BusBooking {
   id String @id @default(uuid()) @db.Uuid
 
+  bookingCode String @unique
+
   travellerId String @db.Uuid
   traveller   User   @relation("TravellerBusBookings", fields: [travellerId], references: [id])
 
-  busId String @db.Uuid
-  bus   Bus    @relation(fields: [busId], references: [id])
+  tripId String  @db.Uuid
+  trip   BusTrip @relation(fields: [tripId], references: [id])
 
-  tourBookingId String      @db.Uuid
-  tourBooking   TourBooking @relation(fields: [tourBookingId], references: [id])
+  tourBookingId String?      @db.Uuid
+  tourBooking   TourBooking? @relation(fields: [tourBookingId], references: [id])
 
-  seatNumber String
+  totalAmount Decimal @db.Decimal(10, 2)
+  currency    String  @default("INR")
 
-  status SEAT_STATUS @default(HELD)
-
-  holdUntil DateTime?
-
+  status        BOOKING_STATUS @default(PENDING)
   paymentStatus PAYMENT_STATUS @default(PENDING)
+
+  holdExpiresAt DateTime?
+
+  seats     BusBookingSeat[]
+  heldSeats BusTripSeat[]    @relation("BusSeatHold")
 
   created_At DateTime @default(now())
   updated_At DateTime @updatedAt
 
-  @@unique([busId, seatNumber])
+  @@index([travellerId])
+  @@index([tourBookingId])
+  @@index([tripId, status])
+  @@index([holdExpiresAt])
+}
+
+model BusBookingSeat {
+  id String @id @default(uuid()) @db.Uuid
+
+  bookingId String     @db.Uuid
+  booking   BusBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  tripSeatId String      @db.Uuid
+  tripSeat   BusTripSeat @relation(fields: [tripSeatId], references: [id], onDelete: Restrict)
+
+  seatNumber String
+
+  passengerName String
+  passengerAge  Int?
+
+  created_At DateTime @default(now())
+
+  @@unique([bookingId, tripSeatId])
+  @@index([tripSeatId])
 }
 
 model Hotel {

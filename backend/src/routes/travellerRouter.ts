@@ -6,7 +6,7 @@ import { ROLES } from "../generated/prisma/enums.js";
 import dotenv from "dotenv";
 import jwt from "jsonwebtoken";
 import { prisma } from "../libs/Prisma.js";
-import { addVerificationEmailJob } from "../queues/email.queues.js";
+import { addVerificationEmailJob } from "../queues/email.queue.js";
 import type { UserModel } from "../generated/prisma/models/User.js";
 import { sendError, sendSuccess } from "../utils/apiTypes.js";
 import type { ApiResponse, EmptyParams } from "../utils/apiTypes.js";
