@@ -5,6 +5,7 @@ import GuidesPage from "@/features/guides/pages/GuidesPage";
 import HotelsPage from "@/features/hotels/pages/HotelsPage";
 import HotelMap from "@/features/hotels/components/HotelMap";
 import AdminDashboardPage from "@/features/admin/pages/AdminDashboardPage";
+import AdminLoginPage from "@/features/admin/pages/AdminLoginPage";
 export const routes: RouteObject[] = [
   { path: "/", element: <HomePage /> },
   { path: "/user/dashboard", element: <UserDashboardPage /> },
@@ -12,4 +13,5 @@ export const routes: RouteObject[] = [
   { path: "/user/hotel", element: <HotelsPage /> },
   { path: "/user/hotel/map", element: <HotelMap /> },
   { path: "/admin/dashboard", element: <AdminDashboardPage /> },
+  { path: "/admin/login", element: <AdminLoginPage /> },
 ];

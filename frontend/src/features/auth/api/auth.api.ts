@@ -8,6 +8,9 @@ export const verifyOtp = (data: { email: string; code: string }) =>
 export const signIn = (data: { email: string; password: string }) =>
   api.post<AuthResponse>("/traveller/login", data);
 
+export const adminSignIn = (data: { email: string; password: string }) =>
+  api.post<AuthResponse>("/admin/login", data);
+
 export const signUp = (data: {
   firstName: string;
   lastName: string;

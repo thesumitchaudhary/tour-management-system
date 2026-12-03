@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
-import { signIn } from "../api/auth.api";
+import { useLocation, useNavigate } from "react-router-dom";
+import { adminSignIn, signIn } from "../api/auth.api";
 import { useAuth } from "../hooks/useAuth";
 import GlobeLoader from "@/components/common/GlobeLoader";
 import { Eye, EyeOff } from "lucide-react";
@@ -8,8 +8,15 @@ import { Eye, EyeOff } from "lucide-react";
 const fieldClassName =
   "h-10 w-full rounded-md border border-border bg-background px-3 text-sm outline-none transition placeholder:text-muted-foreground focus:border-ring focus:ring-3 focus:ring-ring/30";
 
-const LoginForm = ({ onSuccess }: { onSuccess?: () => void } = {}) => {
+type LoginFormProps = {
+  onSuccess?: () => void;
+  isAdmin?: boolean;
+};
+
+const LoginForm = ({ onSuccess, isAdmin = false }: LoginFormProps = {}) => {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const isAdminLogin = isAdmin || pathname === "/admin" || pathname.startsWith("/admin/");
   const { submit, isPending, error, message, progress } = useAuth({
     showProgress: true,
   });
@@ -18,11 +25,18 @@ const LoginForm = ({ onSuccess }: { onSuccess?: () => void } = {}) => {
     const data = new FormData(event.currentTarget);
     void submit(
       () =>
-        signIn({
+        (isAdminLogin ? adminSignIn : signIn)({
           email: String(data.get("email")).trim(),
           password: String(data.get("password")),
         }),
-      () => (onSuccess ? onSuccess() : navigate("/user/dashboard")),
+      () => {
+        if (isAdminLogin) {
+          navigate("/admin/dashboard", { replace: true });
+          return;
+        }
+        if (onSuccess) onSuccess();
+        else navigate("/user/dashboard");
+      },
     );
   };
 
@@ -72,11 +86,11 @@ const LoginForm = ({ onSuccess }: { onSuccess?: () => void } = {}) => {
           </div>
       </div>
 
-      <div>
+      {!isAdminLogin && <div>
         <a href="" className="text-blue-600 text-sm">
           forgot password
         </a>
-      </div>
+      </div>}
 
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -93,7 +107,7 @@ const LoginForm = ({ onSuccess }: { onSuccess?: () => void } = {}) => {
         type="submit"
         className="h-10 w-full rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:bg-primary/80"
       >
-        {isPending ? "Signing in..." : "Sign In"}
+        {isPending ? "Signing in..." : isAdminLogin ? "Sign In as Admin" : "Sign In"}
       </button>
     </form>
   );

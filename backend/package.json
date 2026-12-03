@@ -4,6 +4,7 @@
   "description": "",
   "main": "src/app.ts",
   "scripts": {
+    "seed:admin": "tsx src/seedAdmin.ts",
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "tsx watch --inspect src/app.ts",
     "email:worker": "tsx watch src/worker/email.worker.ts",

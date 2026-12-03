@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 
-import { type JwtPayload } from "jsonwebtoken";
+import jwt, { type JwtPayload } from "jsonwebtoken";
 
 import { prisma } from "../libs/Prisma.js";
 
@@ -39,6 +39,7 @@ export async function authenticate(
 
   const token =
     cookies?.accessToken ||
+    cookies?.token ||
     (authHeader?.startsWith("Bearer ") ? authHeader.split(" ")[1] : undefined);
 
   if (!token) {
@@ -50,10 +51,10 @@ export async function authenticate(
   }
 
   // Use the same secret that you use when signing your JWT.
-  const secret = process.env.ACCESS_TOKEN_SECRET;
+  const secret = process.env.JWTSECRET || process.env.ACCESS_TOKEN_SECRET;
 
   if (!secret) {
-    next(new Error("ACCESS_TOKEN_SECRET is not configured"));
+    next(new Error("JWT secret is not configured"));
     return;
   }
 
@@ -61,7 +62,7 @@ export async function authenticate(
 
   // 2. Verify JWT.
   try {
-    const decoded = verify(token, secret) as TokenPayload;
+    const decoded = jwt.verify(token, secret) as TokenPayload;
 
     userId = decoded.userId ?? decoded.id ?? decoded.sub ?? "";
 

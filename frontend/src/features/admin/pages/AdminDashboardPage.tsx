@@ -2,7 +2,7 @@
 const AdminDashboardPage = () => {
   return (
     <div>
-     
+     sumit
     </div>
   );
 };

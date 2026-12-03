@@ -7,6 +7,7 @@ import { sendError, sendSuccess } from "../utils/apiTypes.js";
 import { prisma } from "../libs/Prisma.js";
 import { ROLES } from "../generated/prisma/enums.js";
 import type { ApiResponse, EmptyParams } from "../utils/apiTypes.js";
+import { authenticate } from "../middleware/auth.middleware.js";
 
 const router = express.Router();
 
@@ -96,16 +97,37 @@ router.post<EmptyParams, AdminLoginResponse, AdminLoginBody>(
   },
 );
 
-router.post("/accept", (req: Request, res: Response) => {
+router.get("/me", authenticate, async (req: Request, res: Response) => {
   try {
-    const { accept } = req.body;
+    const id = req.authUser?.id;
 
-    
-  } catch (error) {
+    if (!id) {
+      sendError(res, 401, "Authentication required");
+      return;
+    }
+
+    const showLoggedInUserDetails = await prisma.user.findUnique({
+      where: { id },
+      omit: { password: true, otp: true, otpExpiresAt: true },
+    });
+
+    if (!showLoggedInUserDetails) {
+      sendError(res, 404, "User not found");
+      return;
+    }
+
+    sendSuccess(res, 200, "show user details", { showLoggedInUserDetails });
+  } catch {
     sendError(res, 500, "Internal Server Error");
   }
 });
 
-router.post("/");
+router.post("/accept", (req: Request, res: Response) => {
+  try {
+    const { accept } = req.body;
+  } catch (error) {
+    sendError(res, 500, "Internal Server Error");
+  }
+});
 
 export default router;

@@ -33,3 +33,29 @@ export const createBusSchema = z.object({
 export type CreateBusInput = z.infer<
   typeof createBusSchema
 >;
+
+export const getBusesQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+
+  limit: z.coerce.number().int().min(1).max(100).default(10),
+
+  busType: z.enum([
+    "AC",
+    "NON_AC",
+    "SLEEPER",
+    "SEMI_SLEEPER",
+  ]).optional(),
+
+  isActive: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((value) =>
+      value === undefined ? undefined : value === "true",
+    ),
+
+  search: z.string().trim().max(50).optional(),
+});
+
+export type GetBusesQuery = z.infer<
+  typeof getBusesQuerySchema
+>;
