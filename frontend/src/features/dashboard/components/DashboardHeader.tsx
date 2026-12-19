@@ -19,7 +19,12 @@ const DashboardHeader = ({ t }: { t: Translate }) => {
           <li>
             <Link to={"/user/hotel"}>{t("footer.links.hotel")}</Link>
           </li>
-          <li>{t("dashboard.deals")}</li>
+          <li>
+            <Link to="/user/deals">{t("dashboard.deals")}</Link>
+          </li>
+          <li>
+            <Link to="/user/bus">{t("dashboard.bus")}</Link>
+          </li>
         </ul>
       </nav>
       <div className="w-full sm:w-auto sm:min-w-64">

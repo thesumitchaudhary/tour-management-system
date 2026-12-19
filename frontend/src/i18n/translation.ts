@@ -1,6 +1,8 @@
 export const translations: Record<string, Record<string, string>> = {
   en: {
     "dashboard.deals": "Deals",
+    "dashboard.bus": "Bus Booking",
+    "deals.empty": "No deals are available right now. Check back soon for travel offers.",
     "dashboard.navigation": "Main navigation",
     "dashboard.search": "Enter place or user",
     "dashboard.searchLabel": "Search places or users",

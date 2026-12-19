@@ -38,7 +38,7 @@ const UserDashboardPage = () => {
             imageAlt="Pushkar Lake in Rajasthan"
             title="Pushkar Lake"
           />
-          <Link to={"/admin/dashboard"}>admin dasboard</Link>
+          {/* <Link to={"/admin/dashboard"}>admin dasboard</Link> */}
         </section>
       </main>
       <DashboardFooter language={language} />

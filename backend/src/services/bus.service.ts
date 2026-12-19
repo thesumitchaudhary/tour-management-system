@@ -1,7 +1,12 @@
 import { isatty } from "node:tty";
 import { prisma } from "../libs/Prisma.js";
-import type { CreateBusInput } from "../validators/bus.validator.js";
+import {
+  updateBusSchema,
+  type CreateBusInput,
+} from "../validators/bus.validator.js";
 import type { GetBusesQuery } from "../validators/bus.validator.js";
+import type { UpdateBusInput } from "../validators/bus.validator.js";
+import { input } from "zod";
 
 type ServiceError = Error & {
   statusCode: number;
@@ -73,13 +78,16 @@ export async function createBus(input: CreateBusInput) {
         busType: input.busType,
         capacity: input.capacity,
         amenities: input.amenities,
-        driver: input.driverId
+
+        ...(input.driverId
           ? {
-              connect: {
-                id: input.driverId,
+              driver: {
+                connect: {
+                  id: input.driverId,
+                },
               },
             }
-          : undefined,
+          : {}),
       },
       include: {
         driver: {
@@ -173,4 +181,171 @@ export async function getAllBuses(filters: GetBusesQuery) {
       hasPreviousPage: page > 1,
     },
   };
+}
+
+export async function getBusById(id: string) {
+  const bus = await prisma.bus.findUnique({
+    where: {
+      id,
+    },
+
+    include: {
+      driver: {
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          email: true,
+          role: true,
+        },
+      },
+
+      trips: {
+        orderBy: {
+          departureAt: "desc",
+        },
+
+        take: 10,
+
+        select: {
+          id: true,
+          sourceCity: true,
+          sourceState: true,
+          destinationCity: true,
+          destinationState: true,
+          departureAt: true,
+          arrivalAt: true,
+          pricePerSeat: true,
+          currency: true,
+          status: true,
+
+          _count: {
+            select: {
+              seats: true,
+              bookings: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  return bus;
+}
+
+export async function updateBus(id: string, input: UpdateBusInput) {
+  // 1. Check whether bus exists.
+  const existingBus = await prisma.bus.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      capacity: true,
+      busType: true,
+    },
+  });
+
+  if (!existingBus) {
+    throw createServiceError("Bus not found", 404);
+  }
+
+  // 2. Protect active trip seat inventory.
+  const configurationChanged =
+    (input.capacity !== undefined && input.capacity !== existingBus.capacity) ||
+    (input.busType !== undefined && input.busType !== existingBus.busType);
+
+  if (configurationChanged) {
+    const activeTrips = await prisma.busTrip.count({
+      where: {
+        busId: id,
+        status: {
+          in: ["SCHEDULED", "IN_PROGRESS"],
+        },
+      },
+    });
+
+    if (activeTrips > 0) {
+      throw createServiceError(
+        "Cannot change bus capacity or type while it has scheduled or ongoing trips",
+        409,
+      );
+    }
+  }
+
+  // 3. Verify new driver when driverId is provided.
+  if (input.driverId !== undefined && input.driverId !== null) {
+    const driver = await prisma.user.findUnique({
+      where: {
+        id: input.driverId,
+      },
+      select: {
+        id: true,
+        role: true,
+      },
+    });
+
+    if (!driver) {
+      throw createServiceError("Driver not found", 404);
+    }
+
+    if (driver.role !== "BUSDRIVER") {
+      throw createServiceError("Selected user is not a bus driver", 400);
+    }
+  }
+
+  // 4. Build update data using only supplied fields.
+  const updateData = {
+    ...(input.busNumber !== undefined && {
+      busNumber: input.busNumber,
+    }),
+
+    ...(input.busType !== undefined && {
+      busType: input.busType,
+    }),
+
+    ...(input.capacity !== undefined && {
+      capacity: input.capacity,
+    }),
+
+    ...(input.amenities !== undefined && {
+      amenities: input.amenities,
+    }),
+
+    ...(input.driverId !== undefined && {
+      driver:
+        input.driverId === null
+          ? { disconnect: true }
+          : { connect: { id: input.driverId } },
+    }),
+  };
+
+  // 5. Update bus in PostgreSQL.
+  try {
+    return await prisma.bus.update({
+      where: { id },
+      data: updateData,
+      include: {
+        driver: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            role: true,
+          },
+        },
+      },
+    });
+  } catch (error) {
+    const prismaCode = getPrismaErrorCode(error);
+
+    if (prismaCode === "P2002") {
+      throw createServiceError("Bus number already exists", 409);
+    }
+
+    if (prismaCode === "P2025") {
+      throw createServiceError("Bus or driver not found", 404);
+    }
+
+    throw error;
+  }
 }
