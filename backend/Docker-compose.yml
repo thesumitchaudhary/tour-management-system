@@ -1,4 +1,23 @@
 services: 
+  postgres:
+    # Match the PostgreSQL 16 database already stored in postgres_data.
+    image: postgres:16
+    container_name: postgres-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sumit
+      POSTGRES_PASSWORD: sumit@5561
+      POSTGRES_DB: tourmanagementsystem
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sumit -d mydatabase"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   redis:
     image: redis/redis-stack:latest
     container_name: redis-stacks
@@ -10,4 +29,5 @@ services:
       - redis_data:/data
 
 volumes:
+  postgres_data:
   redis_data:
